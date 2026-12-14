@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>命运的审判庭</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body { font-family: sans-serif; background: #1a1a1a; color: #fff; text-align: center; padding-top: 50px; }
+        input { padding: 10px; margin: 10px; border-radius: 5px; border: 1px solid #555; background: #333; color: #fff; width: 200px; }
+        button { padding: 10px 20px; background: #e74c3c; color: #fff; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        #output-area { margin-top: 20px; font-size: 18px; line-height: 1.6; }
+        .error { color: #e74c3c; }
+        .success { color: #2ecc71; }
+        .loading { color: #f1c40f; }
+    </style>
+</head>
+<body>
+    <h2>( ͡° ͜ʖ ͡°) 命运的审判庭</h2>
+    
+    <div>
+        <input type="number" id="count" placeholder="请输入要抽的人数">
+    </div>
+    <div>
+        <input type="number" id="stu_count" placeholder="请输入班级的人数">
+    </div>
+    
+    <button onclick="startDraw()">开始审判</button>
+
+    <div id="output-area"></div>
+
+    <script>
+        function startDraw() {
+            const count = document.getElementById('count').value;
+            const stu_count = document.getElementById('stu_count').value;
+            const output = document.getElementById('output-area');
+
+            output.innerHTML = "<p class='loading'>( ￣ー￣) 让我想想...</p>";
+
+            axios.post('/api/draw', {
+                count: count,
+                stu_count: stu_count
+            })
+            .then(function (response) {
+                const data = response.data;
+                if (data.error) {
+                    output.innerHTML = `<p class='error'>${data.error}</p>`;
+                } else {
+                    let html = "<p class='success'>名单已经生成，桀桀桀( ￣ж￣)</p>";
+                    data.list.forEach((num, index) => {
+                        html += `<p>🔪 第 ${index+1} 个幸运儿：<strong>${num}</strong> 号！</p>`;
+                    });
+                    html += "<p>( ￣▽￣)\" 虽然我很同情你们，但程序就是这么的无情~</p>";
+                    output.innerHTML = html;
+                }
+            })
+            .catch(function (error) {
+                output.innerHTML = "<p class='error'>服务器开小差了，请稍后再试！</p>";
+            });
+        }
+    </script>
+</body>
+</html>
