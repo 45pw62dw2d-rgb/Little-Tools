@@ -2,18 +2,21 @@
 
 从原来的「网页班级抽人小程序」升级而来的完整课堂互动教学平台。它把 **签到、随机点名、智能分组、随堂测和学情分析** 收进同一个教师工作台，学生用手机浏览器输入课堂码和姓名就能参与。
 
-> **在线体验（稳定访问）**：<https://45pw62dw2d-rgb.github.io/Little-Tools/>
+> **正式线上地址（HTTPS）**：<https://waynevhanfirstweb.cn/>
 >
-> 演示课堂：课堂码 `DEMO26` · 教师管理密码 `2468`。页面右下角/左下角会显示“在线演示”提示。
+> 演示课堂：课堂码 `DEMO26` · 教师管理密码 `2468`。GitHub Pages 体验版会在页面上显示“在线演示”提示。
 
-> 在线体验位于 GitHub Pages，使用 `localStorage` 本地演示模式：同一浏览器的多个标签页可以同步，数据只保存在当前浏览器。真正跨设备、多人同时参与的版本是仓库根目录的 Flask 应用，已提供 `render.yaml` 一键部署到带持久化磁盘的 Render 环境。
+> 正式站点运行在 Apache + Gunicorn + SQLite 上，已启用 HTTPS、systemd 开机自启和真实的多学生会话。另有 GitHub Pages 静态体验版（`localStorage`，数据只保存在当前浏览器），用于不便访问服务器时的作品演示。
 
 ## 在线体验与预览
 
+- **正式站点**：<https://waynevhanfirstweb.cn/>
+- **正式演示教师端**：<https://waynevhanfirstweb.cn/demo>
+- **正式学生入口**：<https://waynevhanfirstweb.cn/join?code=DEMO26>
+- **正式教师登录**：<https://waynevhanfirstweb.cn/teacher/login>
 - **首页**：<https://45pw62dw2d-rgb.github.io/Little-Tools/>
 - **演示教师端**：<https://45pw62dw2d-rgb.github.io/Little-Tools/teacher.html?code=DEMO26>
 - **演示学生端**：<https://45pw62dw2d-rgb.github.io/Little-Tools/student.html?code=DEMO26>
-- **网页版教师登录**（本地或 Render 部署后）：`/teacher/login`
 
 演示课堂内置 36 名学生、4 次签到、4 道随堂题、9 个小组和 16 条点名记录，进入后就能看到完整的数据分析。
 
@@ -155,6 +158,42 @@ POST /api/demo/reset
 
 ## 部署
 
+### 已上线：Apache + Gunicorn 正式环境
+
+正式站点已经部署在 Apache 2.4 服务器上，由 Apache 将 HTTPS 请求反向代理到本机 Gunicorn：
+
+```text
+HTTPS (443) → Apache → 127.0.0.1:5001 → Gunicorn 23.0.0 → Flask 3.1.3 → SQLite
+```
+
+- **域名**：<https://waynevhanfirstweb.cn/>（`www` 同样可用）
+- **服务管理**：`systemctl status classflow apache2`；日志：`journalctl -u classflow -f`
+- **应用目录**：`/var/www/classflow`
+- **持久化数据库**：`/var/www/classflow/instance/classflow.sqlite`
+- **运行用户**：`www-data`（`www-data:www-data` 拥有应用目录）
+- **进程配置**：1 个 Gunicorn worker × 4 线程，符合 SQLite 单写者要求
+- **敏感配置**：`/etc/classflow.env`（权限 `600`，含随机 `SECRET_KEY` 与数据库路径）
+- **TLS**：Let's Encrypt 证书；HTTP 80 自动 301 跳转到 HTTPS；系统任务会自动续期
+- **健康检查**：<https://waynevhanfirstweb.cn/api/health>
+- **旧版处理**：原来的 `lottery.service` 已停止并禁用，旧文件仍保留，可回滚；切换前的 Apache 与 systemd 配置备份在 `/root/classflow-deploy-backup-20261230/`
+
+常用检查：
+
+```bash
+systemctl status classflow.service apache2.service
+curl -fsS https://waynevhanfirstweb.cn/api/health
+journalctl -u classflow.service -n 80 --no-pager
+sudo certbot renew --dry-run
+```
+
+如需重新发布源码，更新后重启 Gunicorn 即可：
+
+```bash
+rsync -av --delete --exclude '.git' --exclude 'venv' --exclude 'instance' \
+  ./ root@服务器地址:/var/www/classflow/
+ssh root@服务器地址 'systemctl restart classflow.service'
+```
+
 ### GitHub Pages 在线演示（已配置）
 
 `docs/` 是自动生成的静态站点，启用了 `.nojekyll`。更新应用后重新生成：
@@ -209,4 +248,5 @@ gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
 - 增加 pytest 自动化测试、CSV 导出、Render 部署配置和稳定的 GitHub Pages 在线体验；
 - `app2.py` 保留为兼容入口，但不再返回假数据。
 
-**稳定在线体验：<https://45pw62dw2d-rgb.github.io/Little-Tools/>**
+**正式线上地址：<https://waynevhanfirstweb.cn/>**
+**GitHub Pages 静态体验：<https://45pw62dw2d-rgb.github.io/Little-Tools/>**
