@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#12271e">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>教师工作台 · 课间 ClassFlow</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/static/css/base.css">
@@ -475,14 +476,6 @@
 </dialog>
 
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-<script>
-    window.CLASSFLOW_TEACHER_CODE = (() => {
-        const params = new URLSearchParams(location.search);
-        if (params.get("code")) return params.get("code").toUpperCase();
-        const parts = location.pathname.split("/").filter(Boolean);
-        return (parts[parts.length - 1] || "").toUpperCase();
-    })();
-</script>
 <script src="/static/js/teacher.js"></script>
 </body>
 </html>

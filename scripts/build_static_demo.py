@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from app import create_app  # noqa: E402
 
 DOCS = ROOT / "docs"
-PAGES = ["index.html", "teacher.html", "student.html", "join.html", "login.html", "404.html"]
+PAGES = ["index.html", "teacher.html", "student.html", "join.html", "login.html", "404.html", "500.html"]
 PAGE_SCRIPTS = {
     "index.html": "landing.js",
     "teacher.html": "teacher.js",
@@ -29,6 +29,11 @@ PAGE_SCRIPTS = {
     "join.html": "join.js",
     "login.html": "login.js",
 }
+STATIC_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'"
+)
 
 
 def make_demo_state() -> dict:
@@ -70,7 +75,6 @@ def make_static_html(source: str, script_name: str) -> str:
     assert script_tag in html, f"missing {script_tag}"
     injected = "\n".join(
         [
-            "    <script>window.CLASSFLOW_LOCAL_MODE = true;</script>",
             '    <script src="static/js/local-seed.js"></script>',
             '    <script src="static/js/local-backend.js"></script>',
             f'    {script_tag}',
@@ -99,6 +103,14 @@ def main():
 
     for filename in PAGES:
         source = (ROOT / "templates" / filename).read_text(encoding="utf-8")
+        source = source.replace("{{ csrf_token() }}", "static-demo")
+        source = source.replace(
+            "<head>",
+            '<head>\n    <meta http-equiv="Content-Security-Policy" content="'
+            + STATIC_CSP
+            + '">',
+            1,
+        )
         if filename in PAGE_SCRIPTS:
             source = make_static_html(source, PAGE_SCRIPTS[filename])
         else:

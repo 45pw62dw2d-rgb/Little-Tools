@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS calls (
     called_at      TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_ip       TEXT NOT NULL,
+    classroom_code  TEXT NOT NULL,
+    failed_at       TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_students_classroom ON students (classroom_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_classroom ON attendance_sessions (classroom_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_groupset_classroom ON group_sets (classroom_id, created_at);
@@ -88,3 +95,4 @@ CREATE INDEX IF NOT EXISTS idx_quiz_classroom ON quizzes (classroom_id, created_
 CREATE INDEX IF NOT EXISTS idx_answers_quiz ON answers (quiz_id);
 CREATE INDEX IF NOT EXISTS idx_calls_classroom ON calls (classroom_id, called_at);
 CREATE INDEX IF NOT EXISTS idx_calls_student ON calls (student_id);
+CREATE INDEX IF NOT EXISTS idx_login_attempts_lookup ON login_attempts (client_ip, classroom_code, failed_at);

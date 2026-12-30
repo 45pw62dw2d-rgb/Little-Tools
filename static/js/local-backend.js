@@ -7,7 +7,7 @@
 (() => {
   "use strict";
 
-  if (!window.CLASSFLOW_LOCAL_MODE) return;
+  window.CLASSFLOW_LOCAL_MODE = true;
 
   const STORAGE_KEY = "classflow_local_demo_v1";
   const DEMO_CODE = "DEMO26";
@@ -41,9 +41,12 @@
     const names = [];
     for (const piece of pieces) {
       const name = String(piece || "").replace(/\s+/g, " ").trim().slice(0, 24);
-      if (name && !seen.has(name)) { seen.add(name); names.push(name); }
+      if (name && !/[<>\x00-\x1f\x7f]/.test(name) && !seen.has(name)) { seen.add(name); names.push(name); }
     }
     return names;
+  }
+  function isStrongPassword(value) {
+    return value.length >= 8 && value.length <= 64 && /[A-Za-z]/.test(value) && /\d/.test(value) && !/\s/.test(value);
   }
   function clean(value, max) { return String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max || 100); }
 
@@ -335,7 +338,7 @@
     const pin = String(body.pin ?? "").trim();
     if (!name) return fail("请填写课堂名称。");
     if (!teacherName) return fail("请填写教师称呼。");
-    if (!/^\d{4,8}$/.test(pin)) return fail("管理密码需为 4–8 位数字。");
+    if (!isStrongPassword(pin)) return fail("管理密码至少 8 位，且需同时包含字母和数字。");
     const names = parseNames(body.students || "");
     if (names.length > 300) return fail("一次最多导入 300 名学生。");
     let code = randomCode();
@@ -371,6 +374,7 @@
   function joinClass(store, code, body) {
     const name = clean(body.name, 24);
     if (!name) return fail("请输入你的姓名。");
+    if (/[<>]/.test(name)) return fail("姓名不能包含 < 或 > 等 HTML 字符。");
     const data = store.classes[code];
     let student = data.students.find((item) => item.name === name);
     if (!student) {

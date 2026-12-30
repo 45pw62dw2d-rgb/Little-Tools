@@ -74,6 +74,21 @@ flask --app app run --port 5050
 | `PORT` | `python app.py` 的监听端口 | `5050` |
 | `SEED_DEMO` | 是否在启动时补齐演示课堂 | `1` |
 | `FLASK_DEBUG` | `1` 时开启 Flask 调试模式（仅本地） | 未设置 |
+| `COOKIE_SECURE` | `1` 时 Session Cookie 仅通过 HTTPS 发送 | `0` |
+| `TRUST_PROXY` | `1` 时信任 Apache 的 `X-Forwarded-*`（正式环境经 Apache 反代时开启） | `0` |
+
+## 安全加固
+
+本轮安全迭代对应六类风险逐项处理：
+
+- **访问控制 / IDOR**：教师与学生使用独立的 Flask Session 角色绑定。教师接口通过 `teacher_api` 校验“当前教师会话是否拥有该课堂”，学生接口通过 `student_api` 校验“该课堂的学生 token”，签到、答题、分组、题目、导出等对象全部同时按课堂 ID 校验；CSV 导出只允许已登录教师访问本课堂。学生只能读取自己的答题与身份数据，不能读取班级完整学情或教师状态。
+- **XSS / CSP**：前端对用户内容统一使用 `escapeHtml` 或 `textContent`，不直接拼接未转义 HTML；后端拒绝课堂名称、教师称呼、学生姓名中的 `<`、`>` 及控制字符。页面移除了所有内联 `<script>`，CSP 响应头为 `script-src 'self'`，不允许内联或外部脚本；同时设置 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy`、`Permissions-Policy` 等。
+- **CSRF**：每个 Session 都有随机 CSRF Token，所有页面通过 `<meta name="csrf-token">` 下发；所有 POST/PUT/PATCH/DELETE API 必须携带 `X-CSRF-Token`，否则返回 `403`。登录、建课、加入课堂后会轮换 Token。
+- **CSV 公式注入**：服务端 `csv_safe_cell` 对以 `=`、`+`、`-`、`@`、Tab、CR 开头的文本单元格前置单引号；GitHub Pages 本地导出也使用相同的转义逻辑。
+- **敏感信息与错误页**：生产运行关闭 debug；未处理异常只写服务端日志，页面返回通用 `500` 页面，API 返回通用 JSON，不向前端输出异常、路径或堆栈。敏感 API 与页面设置 `Cache-Control: no-store`。Apache 层隐藏服务器版本并封锁 `.git`、`.env`、`instance`、`.sql`、`.sqlite`、`.bak`、`.log`、`.py`、压缩包等敏感路径。
+- **登录与暴力破解**：同一 IP + 课堂码在 15 分钟内连续失败 5 次后锁定 15 分钟并返回 `429 + Retry-After`；成功登录会清空失败记录。新建课堂的管理密码必须为 8–64 位且同时包含字母和数字。Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax`（正式环境 `COOKIE_SECURE=1`）。
+
+说明：公开演示账号的 `2468` 仅用于 `DEMO26` 演示课堂；真实课堂创建时必须遵循上述高强度密码规则。
 
 ## 自动化测试
 
@@ -82,7 +97,7 @@ pip install pytest
 python -m pytest -q
 ```
 
-当前测试覆盖：页面可用性、教师鉴权与多课堂隔离、学生加入与身份、签到完整生命周期、手动补签、点名均衡与范围、分组均衡与完整性、随堂测不泄露答案 / 收卷回顾、学情指标与 CSV 导出、参数校验、名单去重、演示数据重置。
+当前 18 项 pytest 测试覆盖：页面可用性、教师鉴权与多课堂隔离、学生加入与身份、签到完整生命周期、手动补签、点名均衡与范围、分组均衡与完整性、随堂测不泄露答案 / 收卷回顾、学情指标与 CSV 导出、参数校验、名单去重、演示数据重置；以及 CSRF 拒绝/通过、越权访问矩阵、CSV 公式注入、XSS 输入边界、安全响应头与无内联脚本、Secure Cookie、登录限流与恢复、强密码策略、500 异常隐藏。
 
 另外使用 Playwright 无头 Chromium 做过真实浏览器端到端验证：
 
@@ -104,7 +119,8 @@ python -m pytest -q
 │   ├── student.html          # 学生端
 │   ├── join.html             # 学生加入
 │   ├── login.html            # 教师登录
-│   └── 404.html
+│   ├── 404.html
+│   └── 500.html
 ├── static/
 │   ├── css/                  # base / landing / workspace / student / access
 │   └── js/                   # 各页面逻辑与 local-backend.js 静态演示引擎
@@ -224,6 +240,8 @@ Pages 站点复用 Flask 端的 HTML、CSS 和页面 JS，通过 `static/js/loca
 pip install -r requirements.txt
 export SECRET_KEY='replace-with-a-long-random-secret'
 export CLASSFLOW_DB='/data/classflow.sqlite'
+export COOKIE_SECURE=1
+export TRUST_PROXY=1
 gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
 ```
 

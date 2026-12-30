@@ -5,6 +5,7 @@
   const nameInput = document.getElementById("studentName");
   const errorBox = document.getElementById("joinError");
   const submitBtn = document.getElementById("joinSubmitBtn");
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
   const params = new URLSearchParams(window.location.search);
   const prefill = params.get("code");
@@ -44,7 +45,7 @@
     try {
       const response = await fetch(`/api/classrooms/${encodeURIComponent(code)}/join`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF_TOKEN },
         credentials: "same-origin",
         body: JSON.stringify({ name }),
       });

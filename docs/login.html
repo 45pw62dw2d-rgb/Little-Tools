@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#12271e">
+    <meta name="csrf-token" content="static-demo">
     <title>教师登录 · 课间 ClassFlow</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="static/css/base.css">
@@ -53,7 +55,7 @@
             </div>
             <div class="field normal-field">
                 <label for="loginPin">管理密码</label>
-                <input id="loginPin" name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="创建课堂时设置的 4–8 位数字" autocomplete="current-password" required>
+                <input id="loginPin" name="pin" type="password" maxlength="64" placeholder="输入管理密码" autocomplete="current-password" required>
             </div>
             <div class="error-banner hidden" id="loginError" role="alert"></div>
             <button class="btn btn-dark btn-lg btn-block" type="submit" id="loginSubmitBtn">进入教师工作台 <span class="arrow" aria-hidden="true">→</span></button>
@@ -73,7 +75,6 @@
     </section>
 </main>
 
-    <script>window.CLASSFLOW_LOCAL_MODE = true;</script>
     <script src="static/js/local-seed.js"></script>
     <script src="static/js/local-backend.js"></script>
     <script src="static/js/login.js"></script>

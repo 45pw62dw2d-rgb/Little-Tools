@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="课间 ClassFlow —— 为每一堂课准备的课堂互动教学平台。签到、随机点名、智能分组、随堂测与学情分析，一站式完成。">
     <meta name="theme-color" content="#12271e">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>课间 ClassFlow · 让课堂互动真正发生</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/static/css/base.css">
@@ -364,8 +365,8 @@
             <div class="modal-grid">
                 <div class="field">
                     <label for="classPin">管理密码</label>
-                    <input id="classPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="4–8 位数字" autocomplete="new-password" required>
-                    <span class="field-hint">以后用课堂码 + 这个密码登录教师工作台。</span>
+                    <input id="classPin" name="pin" type="password" minlength="8" maxlength="64" placeholder="至少 8 位，包含字母和数字" autocomplete="new-password" required>
+                    <span class="field-hint">请使用至少 8 位、同时包含字母和数字的密码。</span>
                 </div>
                 <div class="field">
                     <label for="classRoster">学生名单 <span class="optional">可选</span></label>

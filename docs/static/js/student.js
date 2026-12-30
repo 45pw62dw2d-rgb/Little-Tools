@@ -1,8 +1,9 @@
 (() => {
   "use strict";
 
-  const CODE = (window.CLASSFLOW_STUDENT_CODE || "").trim().toUpperCase();
+  const CODE = (new URLSearchParams(location.search).get("code") || "").trim().toUpperCase();
   const LOCAL_MODE = Boolean(window.CLASSFLOW_LOCAL_MODE);
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
   const API_BASE = `/api/classrooms/${encodeURIComponent(CODE)}`;
   const $ = (id) => document.getElementById(id);
   const qs = (selector, root = document) => root.querySelector(selector);
@@ -76,10 +77,14 @@
   }
 
   async function api(path, options = {}) {
-    const init = { method: options.method || "GET", headers: {}, credentials: "same-origin" };
+    const method = (options.method || "GET").toUpperCase();
+    const init = { method, headers: {}, credentials: "same-origin" };
     if (options.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
+    }
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+      init.headers["X-CSRF-Token"] = CSRF_TOKEN;
     }
     let response;
     try {

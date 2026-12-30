@@ -1,8 +1,14 @@
 (() => {
   "use strict";
 
-  const CODE = window.CLASSFLOW_TEACHER_CODE;
+  const CODE = (() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("code")) return params.get("code").toUpperCase();
+    const parts = location.pathname.split("/").filter(Boolean);
+    return (parts[parts.length - 1] || "").toUpperCase();
+  })();
   const LOCAL_MODE = Boolean(window.CLASSFLOW_LOCAL_MODE);
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
   const API_BASE = `/api/classrooms/${encodeURIComponent(CODE)}`;
   const $ = (id) => document.getElementById(id);
   const qs = (selector, root = document) => root.querySelector(selector);
@@ -52,6 +58,11 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
+  }
+
+  function csvSafeCell(value) {
+    if (typeof value === "string" && /^[\s]*[=+\-@\t\r]/.test(value)) return `'${value}`;
+    return value;
   }
 
   function clampPercent(value) {
@@ -132,10 +143,14 @@
   }
 
   async function api(path, options = {}) {
-    const init = { method: options.method || "GET", headers: {}, credentials: "same-origin" };
+    const method = (options.method || "GET").toUpperCase();
+    const init = { method, headers: {}, credentials: "same-origin" };
     if (options.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
+    }
+    if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+      init.headers["X-CSRF-Token"] = CSRF_TOKEN;
     }
     let response;
     try {
@@ -1104,7 +1119,7 @@
     const rows = [
       ["姓名", "签到次数", "签到率(%)", "答题次数", "答题参与率(%)", "答对次数", "正确率(%)", "被点名次数", "综合投入度(%)", "状态"],
       ...students.map((student) => [
-        student.name,
+        csvSafeCell(student.name),
         student.attendance_count,
         student.attendance_rate,
         student.answered_count,
@@ -1113,7 +1128,7 @@
         student.accuracy,
         student.call_count,
         student.engagement,
-        statusLabels[student.status] || student.status,
+        csvSafeCell(statusLabels[student.status] || student.status),
       ]),
     ];
     const csv = "\ufeff" + rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\r\n");
@@ -1200,7 +1215,11 @@
 
     $("logoutBtn").addEventListener("click", async () => {
       try {
-        await fetch("/api/teacher/logout", { method: "POST", credentials: "same-origin" });
+        await fetch("/api/teacher/logout", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRF-Token": CSRF_TOKEN },
+        });
       } catch (error) { /* noop */ }
       window.location.href = LOCAL_MODE ? "index.html" : "/teacher/login";
     });
@@ -1210,7 +1229,11 @@
       const button = $("demoResetBtn");
       setBusy(button, true, "正在重置…");
       try {
-        const response = await fetch("/api/demo/reset", { method: "POST", credentials: "same-origin" });
+        const response = await fetch("/api/demo/reset", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRF-Token": CSRF_TOKEN },
+        });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) throw new Error(data.error || "重置失败");
         state.callDisplay = null;

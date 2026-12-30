@@ -6,6 +6,7 @@
   const errorBox = document.getElementById("createError");
   const submitBtn = document.getElementById("createSubmitBtn");
   const toastRegion = document.getElementById("toastRegion");
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
   const showToast = (message, type = "success") => {
     if (!toastRegion) return;
@@ -70,8 +71,8 @@
       document.getElementById("teacherName").focus();
       return;
     }
-    if (!/^\d{4,8}$/.test(pin)) {
-      errorBox.textContent = "管理密码需要是 4–8 位数字。";
+    if (pin.length < 8 || pin.length > 64 || !/[A-Za-z]/.test(pin) || !/\d/.test(pin) || /\s/.test(pin)) {
+      errorBox.textContent = "管理密码至少 8 位，且需同时包含字母和数字。";
       errorBox.classList.remove("hidden");
       document.getElementById("classPin").focus();
       return;
@@ -84,7 +85,7 @@
     try {
       const response = await fetch("/api/classrooms", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF_TOKEN },
         credentials: "same-origin",
         body: JSON.stringify({ name, teacher_name: teacherName, pin, students }),
       });

@@ -5,6 +5,7 @@
   const pinInput = document.getElementById("loginPin");
   const errorBox = document.getElementById("loginError");
   const submitBtn = document.getElementById("loginSubmitBtn");
+  const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || "";
 
   const prefill = new URLSearchParams(window.location.search).get("code");
   if (prefill) codeInput.value = prefill.toUpperCase();
@@ -39,7 +40,7 @@
     try {
       const response = await fetch("/api/teacher/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF_TOKEN },
         credentials: "same-origin",
         body: JSON.stringify({ code, pin }),
       });

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hmac
 import io
 import json
 import math
@@ -27,6 +28,7 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 
 # ---------------------------------------------------------------------------
@@ -35,6 +37,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 DEMO_CODE = "DEMO26"
 DEMO_PIN = "2468"
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
 
 CLASS_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 GROUP_NAMES = [
@@ -74,12 +81,118 @@ def iso_before(**kwargs) -> str:
 def clean_text(value, max_length: int) -> str:
     if value is None:
         return ""
-    text = re.sub(r"\s+", " ", str(value)).strip()
+    text = str(value).replace("\x00", "")
+    text = "".join(ch for ch in text if ch in "\r\n\t" or ord(ch) >= 32)
+    text = re.sub(r"\s+", " ", text).strip()
     return text[:max_length]
 
 
-def json_error(message: str, status: int = 400):
-    return jsonify({"success": False, "error": message}), status
+def json_error(message: str, status: int = 400, **extra):
+    payload = {"success": False, "error": message}
+    payload.update(extra)
+    return jsonify(payload), status
+
+
+def is_safe_display_name(value: str) -> bool:
+    """Names are plain text; reject markup/control characters at the boundary."""
+    return bool(value) and not re.search(r"[<>\x00-\x1f\x7f]", value)
+
+
+def is_strong_password(password: str) -> bool:
+    """New classrooms need at least 8 characters with both letters and digits."""
+    return (
+        8 <= len(password) <= 64
+        and any(ch.isalpha() for ch in password)
+        and any(ch.isdigit() for ch in password)
+        and not any(ch.isspace() for ch in password)
+    )
+
+
+def csv_safe_cell(value):
+    """Prevent spreadsheet formula execution from exported text cells."""
+    if isinstance(value, str) and re.match(r"^[\s]*[=+\-@\t\r]", value):
+        return "'" + value
+    return value
+
+
+def ensure_csrf_token() -> str:
+    token = session.get("csrf_token")
+    if not isinstance(token, str) or len(token) < 20:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+def rotate_csrf_token() -> str:
+    token = secrets.token_urlsafe(32)
+    session["csrf_token"] = token
+    return token
+
+
+def parse_utc(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def current_client_ip() -> str:
+    return (request.remote_addr or "unknown")[:64]
+
+
+def recent_login_failures(db: sqlite3.Connection, code: str) -> list:
+    lock_seconds = int(current_app.config.get("LOGIN_LOCK_SECONDS", 900))
+    cutoff = iso_before(seconds=lock_seconds)
+    max_attempts = int(current_app.config.get("LOGIN_MAX_ATTEMPTS", 5))
+    return db.execute(
+        """
+        SELECT failed_at FROM login_attempts
+        WHERE client_ip = ? AND classroom_code = ? AND failed_at >= ?
+        ORDER BY failed_at DESC, id DESC LIMIT ?
+        """,
+        (current_client_ip(), code, cutoff, max_attempts),
+    ).fetchall()
+
+
+def login_lock_remaining(db: sqlite3.Connection, code: str) -> int:
+    failures = recent_login_failures(db, code)
+    max_attempts = int(current_app.config.get("LOGIN_MAX_ATTEMPTS", 5))
+    if len(failures) < max_attempts:
+        return 0
+    lock_seconds = int(current_app.config.get("LOGIN_LOCK_SECONDS", 900))
+    unlock_at = parse_utc(failures[0]["failed_at"]) + timedelta(seconds=lock_seconds)
+    return max(0, math.ceil((unlock_at - datetime.now(timezone.utc)).total_seconds()))
+
+
+def record_login_failure(db: sqlite3.Connection, code: str) -> None:
+    db.execute(
+        "INSERT INTO login_attempts (client_ip, classroom_code, failed_at) VALUES (?, ?, ?)",
+        (current_client_ip(), code, utcnow()),
+    )
+    db.execute(
+        "DELETE FROM login_attempts WHERE failed_at < ?", (iso_before(days=2),)
+    )
+    db.commit()
+
+
+def clear_login_failures(db: sqlite3.Connection, code: str) -> None:
+    db.execute(
+        "DELETE FROM login_attempts WHERE client_ip = ? AND classroom_code = ?",
+        (current_client_ip(), code),
+    )
+    db.commit()
+
+
+def rate_limited_response(retry_after: int):
+    wait_seconds = max(1, int(retry_after))
+    waits_minutes = max(1, math.ceil(wait_seconds / 60))
+    response = jsonify(
+        {
+            "success": False,
+            "error": f"登录尝试次数过多，请在约 {waits_minutes} 分钟后再试。",
+            "retry_after": wait_seconds,
+        }
+    )
+    response.status_code = 429
+    response.headers["Retry-After"] = str(wait_seconds)
+    return response
 
 
 def parse_student_names(raw) -> list[str]:
@@ -95,7 +208,7 @@ def parse_student_names(raw) -> list[str]:
     seen: set[str] = set()
     for piece in pieces:
         name = clean_text(piece, 24)
-        if name and name not in seen:
+        if name and is_safe_display_name(name) and name not in seen:
             names.append(name)
             seen.add(name)
     return names
@@ -1008,8 +1121,16 @@ def create_app(test_config: dict | None = None) -> Flask:
         SEED_DEMO=os.environ.get("SEED_DEMO", "1").lower()
         not in {"0", "false", "no", "off"},
         MAX_CONTENT_LENGTH=256 * 1024,
+        SESSION_COOKIE_NAME="classflow_session",
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "0").lower()
+        in {"1", "true", "yes", "on"},
+        CSRF_ENABLED=True,
+        TRUST_PROXY=os.environ.get("TRUST_PROXY", "0").lower()
+        in {"1", "true", "yes", "on"},
+        LOGIN_MAX_ATTEMPTS=5,
+        LOGIN_LOCK_SECONDS=900,
     )
     if test_config:
         app.config.update(test_config)
@@ -1018,6 +1139,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
 
     app.teardown_appcontext(close_db)
+    if app.config.get("TRUST_PROXY"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     with app.app_context():
         init_db()
@@ -1034,11 +1157,46 @@ def create_app(test_config: dict | None = None) -> Flask:
 
 
 def register_routes(app: Flask):
+    @app.context_processor
+    def inject_csrf_token():
+        return {"csrf_token": ensure_csrf_token}
+
+    @app.before_request
+    def csrf_protect():
+        if not current_app.config.get("CSRF_ENABLED", True):
+            return None
+        if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return None
+        expected = session.get("csrf_token")
+        supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token")
+        if (
+            not expected
+            or not supplied
+            or not hmac.compare_digest(str(expected), str(supplied))
+        ):
+            if request.path.startswith("/api/"):
+                return json_error("安全校验失败，请刷新页面后再试。", 403)
+            abort(403)
+        return None
+
     @app.after_request
     def add_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        )
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        if request.is_secure:
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        if not request.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     # ----- pages ----------------------------------------------------------
@@ -1110,10 +1268,14 @@ def register_routes(app: Flask):
         pin = str(data.get("pin", "")).strip()
         if not name:
             return json_error("请填写课堂名称。")
+        if not is_safe_display_name(name):
+            return json_error("课堂名称不能包含 < 或 > 等 HTML 字符。")
         if not teacher_name:
             return json_error("请填写教师称呼。")
-        if not re.fullmatch(r"\d{4,8}", pin):
-            return json_error("管理密码需为 4–8 位数字。")
+        if not is_safe_display_name(teacher_name):
+            return json_error("教师称呼不能包含 < 或 > 等 HTML 字符。")
+        if not is_strong_password(pin):
+            return json_error("管理密码至少 8 位，且需同时包含字母和数字。")
 
         names = parse_student_names(data.get("students", ""))
         if len(names) > 300:
@@ -1136,6 +1298,7 @@ def register_routes(app: Flask):
         teacher_classes = list(session.get("teacher_classes", []))
         teacher_classes.append(classroom_id)
         session["teacher_classes"] = teacher_classes[-20:]
+        rotate_csrf_token()
         return (
             jsonify(
                 {
@@ -1153,15 +1316,31 @@ def register_routes(app: Flask):
     def teacher_login():
         data = request.get_json(silent=True) or {}
         code = clean_text(data.get("code"), 12).upper()
-        pin = str(data.get("pin", "")).strip()
+        pin = str(data.get("pin", ""))[:128].strip()
         db = get_db()
+        retry_after = login_lock_remaining(db, code)
+        if retry_after:
+            return rate_limited_response(retry_after)
         classroom = classroom_for_code(db, code)
         if classroom is None or not check_password_hash(classroom["pin_hash"], pin):
-            return json_error("课堂码或管理密码不正确。", 401)
+            record_login_failure(db, code)
+            retry_after = login_lock_remaining(db, code)
+            if retry_after:
+                return rate_limited_response(retry_after)
+            remaining = int(current_app.config.get("LOGIN_MAX_ATTEMPTS", 5)) - len(
+                recent_login_failures(db, code)
+            )
+            return json_error(
+                f"课堂码或管理密码不正确。还可尝试 {max(0, remaining)} 次。",
+                401,
+                attempts_remaining=max(0, remaining),
+            )
+        clear_login_failures(db, code)
         teacher_classes = list(session.get("teacher_classes", []))
         if classroom["id"] not in teacher_classes:
             teacher_classes.append(classroom["id"])
         session["teacher_classes"] = teacher_classes[-20:]
+        rotate_csrf_token()
         return jsonify(
             {
                 "success": True,
@@ -1173,6 +1352,7 @@ def register_routes(app: Flask):
     @app.post("/api/teacher/logout")
     def teacher_logout():
         session.pop("teacher_classes", None)
+        rotate_csrf_token()
         return jsonify({"success": True})
 
     @app.post("/api/demo/reset")
@@ -1246,6 +1426,8 @@ def register_routes(app: Flask):
         name = clean_text(data.get("name"), 24)
         if not name:
             return json_error("请输入你的姓名。")
+        if not is_safe_display_name(name):
+            return json_error("姓名不能包含 < 或 > 等 HTML 字符。")
         student = db.execute(
             "SELECT * FROM students WHERE classroom_id = ? AND name = ?",
             (classroom["id"], name),
@@ -1264,6 +1446,7 @@ def register_routes(app: Flask):
         student_classes = dict(session.get("student_classes") or {})
         student_classes[classroom["code"]] = student["token"]
         session["student_classes"] = student_classes
+        rotate_csrf_token()
         return jsonify(
             {
                 "success": True,
@@ -1668,7 +1851,7 @@ def register_routes(app: Flask):
         for item in state["analytics"]["students"]:
             writer.writerow(
                 [
-                    item["name"],
+                    csv_safe_cell(item["name"]),
                     item["attendance_count"],
                     item["attendance_rate"],
                     item["answered_count"],
@@ -1677,7 +1860,7 @@ def register_routes(app: Flask):
                     item["accuracy"],
                     item["call_count"],
                     item["engagement"],
-                    status_labels[item["status"]],
+                    csv_safe_cell(status_labels[item["status"]]),
                 ]
             )
         filename = quote(f"{classroom['name']}-学情报告.csv")
@@ -1703,9 +1886,12 @@ def register_routes(app: Flask):
 
     @app.errorhandler(500)
     def server_error(error):
+        current_app.logger.error(
+            "Unhandled application error: %s", type(error).__name__, exc_info=error
+        )
         if request.path.startswith("/api/"):
             return json_error("服务器开小差了，请稍后再试。", 500)
-        raise error
+        return render_template("500.html"), 500
 
 
 app = create_app()

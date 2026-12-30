@@ -626,6 +626,11 @@
     width: min(560px, 100%);
 }
 
+.error-brand {
+    justify-content: center;
+    margin-bottom: 30px;
+}
+
 .error-code {
     color: var(--orange);
     font-family: "Avenir Next", "Helvetica Neue", sans-serif;
