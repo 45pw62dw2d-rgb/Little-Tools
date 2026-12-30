@@ -1,27 +1,21 @@
-import sys
+"""Backward-compatible entry point.
+
+The original ``app2.py`` returned a fixed ``[1, 2, 3]`` list and was only a
+browser-opening demo.  The real application now lives in :mod:`app`; this file
+stays as a thin alias for anyone who still starts the project with
+``python app2.py``.
+"""
+
+from __future__ import annotations
+
 import os
-import threading
-import webbrowser
-from flask import Flask, request, jsonify, render_template
-import random
 
-if getattr(sys, 'frozen', False):
-    template_folder = os.path.join(sys._MEIPASS, 'templates')
-    app = Flask(__name__, template_folder=template_folder)
-else:
-    app = Flask(__name__)
+from app import app
 
-@app.route('/')
-def index():
-    return render_template('index.html')
 
-@app.route('/api/draw', methods=['POST'])
-def draw():
-    return jsonify({"list": [1, 2, 3], "success": True})
-
-def open_browser():
-    webbrowser.open_new('http://127.0.0.1:5000/')
-
-if __name__ == '__main__':
-    threading.Timer(1.5, open_browser).start()
-    app.run(host='127.0.0.1', port=5000)
+if __name__ == "__main__":
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "5050")),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+instance/
+.env
+.DS_Store
+*.sqlite
+*.sqlite3
+static-site/node_modules/

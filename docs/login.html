@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#12271e">
+    <title>教师登录 · 课间 ClassFlow</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="static/css/base.css">
+    <link rel="stylesheet" href="static/css/access.css">
+</head>
+<body class="access-body">
+<header class="access-header">
+    <a class="brand" href="index.html" aria-label="课间 ClassFlow 首页">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.45 7.35L21.8 12l-7.35 2.45L12 21.8l-2.45-7.35L2.2 12l7.35-2.45L12 2.2z" fill="currentColor"/></svg></span>
+        <span class="brand-name">课间</span>
+        <span class="brand-aside">CLASSFLOW<br>CLASSROOM OS</span>
+    </a>
+    <a class="access-back" href="index.html"><span aria-hidden="true">←</span> 返回首页</a>
+</header>
+
+<main class="access-main">
+    <section class="access-art" aria-label="课间教师工作台简介">
+        <div>
+            <div class="art-copy">
+                <span class="art-overline"><i></i> FOR TEACHERS</span>
+                <h2>把课堂的节奏，<br>握在<span>自己</span>手里。</h2>
+                <p>少一点重复劳动，多一点真正的教学时间。签到、点名、分组、随堂测和学情数据，都在同一处。</p>
+            </div>
+            <div class="art-board" aria-hidden="true">
+                <div class="art-board-head">
+                    <span>课堂 · 高一（3）班</span>
+                    <span class="art-live"><i></i> LIVE</span>
+                </div>
+                <div class="art-board-row"><span class="art-row-icon">✓</span>签到进行中 <b class="lime">33 / 36</b></div>
+                <div class="art-board-row"><span class="art-row-icon orange">↗</span>随堂测 · 已作答 <b>18 / 36</b></div>
+                <div class="art-board-row"><span class="art-row-icon blue">✦</span>学情投入度 <b class="lime">82.2%</b></div>
+                <div class="art-board-progress"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+        </div>
+        <div class="art-quote"><span>“</span><p>不是更多的工具，而是更顺的一堂课。</p></div>
+    </section>
+
+    <section class="access-panel">
+        <span class="access-kicker">TEACHER LOGIN</span>
+        <h1>回到你的课堂</h1>
+        <p class="access-intro">输入课堂码和管理密码，继续查看签到进度、学情数据与课堂记录。</p>
+
+        <form class="access-form" id="teacherLoginForm" novalidate>
+            <div class="field code-field">
+                <label for="loginCode">课堂码</label>
+                <input id="loginCode" name="code" type="text" maxlength="8" placeholder="例如 DEMO26" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+            </div>
+            <div class="field normal-field">
+                <label for="loginPin">管理密码</label>
+                <input id="loginPin" name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="创建课堂时设置的 4–8 位数字" autocomplete="current-password" required>
+            </div>
+            <div class="error-banner hidden" id="loginError" role="alert"></div>
+            <button class="btn btn-dark btn-lg btn-block" type="submit" id="loginSubmitBtn">进入教师工作台 <span class="arrow" aria-hidden="true">→</span></button>
+        </form>
+
+        <div class="access-divider">或者，先体验一下</div>
+        <div class="demo-card">
+            <span class="demo-card-icon" aria-hidden="true">✦</span>
+            <div>
+                <b>DEMO26 · 信息技术演示课堂</b>
+                <small>管理密码 2468 · 已准备好完整学情数据</small>
+            </div>
+            <a href="teacher.html?code=DEMO26">一键进入</a>
+        </div>
+
+        <p class="access-help">还没有课堂？<a href="index.html#create">创建一个课堂</a> · <a href="join.html">我是学生</a></p>
+    </section>
+</main>
+
+    <script>window.CLASSFLOW_LOCAL_MODE = true;</script>
+    <script src="static/js/local-seed.js"></script>
+    <script src="static/js/local-backend.js"></script>
+    <script src="static/js/login.js"></script>
+</body>
+</html>

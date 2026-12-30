@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: classflow
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CLASSFLOW_DB
+        value: /var/data/classflow.sqlite
+      - key: SEED_DEMO
+        value: "1"
+    disk:
+      name: classflow-data
+      mountPath: /var/data
+      sizeGB: 1

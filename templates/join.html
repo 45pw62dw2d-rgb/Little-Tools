@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#12271e">
+    <title>加入课堂 · 课间 ClassFlow</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/access.css">
+</head>
+<body class="access-body">
+<header class="access-header">
+    <a class="brand" href="/" aria-label="课间 ClassFlow 首页">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.45 7.35L21.8 12l-7.35 2.45L12 21.8l-2.45-7.35L2.2 12l7.35-2.45L12 2.2z" fill="currentColor"/></svg></span>
+        <span class="brand-name">课间</span>
+        <span class="brand-aside">CLASSFLOW<br>CLASSROOM OS</span>
+    </a>
+    <a class="access-back" href="/"><span aria-hidden="true">←</span> 返回首页</a>
+</header>
+
+<main class="access-main">
+    <section class="access-art" aria-label="学生课堂体验简介">
+        <div>
+            <div class="art-copy">
+                <span class="art-overline"><i></i> STUDENT JOIN</span>
+                <h2>这堂课，<br>等你<span class="highlight-orange">一起</span>参与。</h2>
+                <p>签到、答题、看分组，都在一个页面里完成。不用下载 App，也不用记新密码。</p>
+            </div>
+            <div class="art-phone" aria-hidden="true">
+                <div class="art-phone-top">
+                    <span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.45 7.35L21.8 12l-7.35 2.45L12 21.8l-2.45-7.35L2.2 12l7.35-2.45L12 2.2z" fill="currentColor"/></svg></span>
+                    <span>随堂测 · 进行中</span>
+                    <span>2 / 3</span>
+                </div>
+                <div class="art-phone-question">下列哪项属于人工智能的“学习”？</div>
+                <div class="art-phone-options">
+                    <div><b>A</b> 复制一段文字</div>
+                    <div class="selected"><b>B</b> 根据数据调整模型</div>
+                    <div><b>C</b> 调高屏幕亮度</div>
+                </div>
+                <div class="art-phone-success"><i>✓</i> 答案已提交，等待老师收卷</div>
+            </div>
+            <div class="art-float-chip one" aria-hidden="true"><i>✓</i> 已签到</div>
+            <div class="art-float-chip two" aria-hidden="true"><i>✦</i> 追光组 · 4 人</div>
+        </div>
+        <div class="art-quote"><span>“</span><p>一次扫码，一句姓名，就加入了这堂课。</p></div>
+    </section>
+
+    <section class="access-panel">
+        <span class="access-kicker">JOIN YOUR CLASS</span>
+        <h1>加入这堂课</h1>
+        <p class="access-intro">输入老师给出的课堂码，再填上你的姓名。若名单由老师提前导入，请使用一致的姓名。</p>
+
+        <form class="access-form" id="joinClassForm" novalidate>
+            <div class="field code-field">
+                <label for="joinCode">课堂码</label>
+                <input id="joinCode" name="code" type="text" maxlength="8" placeholder="6 位课堂码" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+            </div>
+            <div class="field normal-field">
+                <label for="studentName">你的姓名</label>
+                <input id="studentName" name="name" type="text" maxlength="24" placeholder="例如：林知夏" autocomplete="name" required>
+            </div>
+            <div class="error-banner hidden" id="joinError" role="alert"></div>
+            <button class="btn btn-dark btn-lg btn-block" type="submit" id="joinSubmitBtn">进入课堂 <span class="arrow" aria-hidden="true">→</span></button>
+        </form>
+
+        <div class="access-divider">没有课堂码？</div>
+        <div class="demo-card">
+            <span class="demo-card-icon" aria-hidden="true">✦</span>
+            <div>
+                <b>试试演示课堂 · <code>DEMO26</code></b>
+                <small>可以用任意姓名加入，体验学生端</small>
+            </div>
+            <a href="/student?code=DEMO26">前往学生端</a>
+        </div>
+
+        <p class="access-help">已经有教师身份？<a href="/teacher/login">教师登录</a> · <a href="/">回到首页</a></p>
+    </section>
+</main>
+
+<script src="/static/js/join.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+# 课间 ClassFlow · 课堂互动教学平台
+
+从原来的「网页班级抽人小程序」升级而来的完整课堂互动教学平台。它把 **签到、随机点名、智能分组、随堂测和学情分析** 收进同一个教师工作台，学生用手机浏览器输入课堂码和姓名就能参与。
+
+> **在线体验（稳定访问）**：<https://45pw62dw2d-rgb.github.io/Little-Tools/>
+>
+> 演示课堂：课堂码 `DEMO26` · 教师管理密码 `2468`。页面右下角/左下角会显示“在线演示”提示。
+
+> 在线体验位于 GitHub Pages，使用 `localStorage` 本地演示模式：同一浏览器的多个标签页可以同步，数据只保存在当前浏览器。真正跨设备、多人同时参与的版本是仓库根目录的 Flask 应用，已提供 `render.yaml` 一键部署到带持久化磁盘的 Render 环境。
+
+## 在线体验与预览
+
+- **首页**：<https://45pw62dw2d-rgb.github.io/Little-Tools/>
+- **演示教师端**：<https://45pw62dw2d-rgb.github.io/Little-Tools/teacher.html?code=DEMO26>
+- **演示学生端**：<https://45pw62dw2d-rgb.github.io/Little-Tools/student.html?code=DEMO26>
+- **网页版教师登录**（本地或 Render 部署后）：`/teacher/login`
+
+演示课堂内置 36 名学生、4 次签到、4 道随堂题、9 个小组和 16 条点名记录，进入后就能看到完整的数据分析。
+
+![课间 ClassFlow 首页](screenshots/landing.png)
+
+| 教师工作台 | 学生端（手机） |
+| --- | --- |
+| ![教师工作台总览](screenshots/teacher-overview.png) | ![学生端手机页面](screenshots/student-mobile.png) |
+
+## 功能
+
+| 模块 | 能做什么 |
+| --- | --- |
+| 智能签到 | 发起签到生成 4 位签到码；学生端实时出现“立即签到”；老师端实时查看到课名单，可点姓名手动补签或取消，可结束签到并查看历史记录。 |
+| 随机点名 | 支持全班 / 已签到范围；**均衡模式**从当前被点名次数最少的同学中随机抽取，确保每位同学的机会尽量均匀；学生端显示最近被点到的同学。 |
+| 智能分组 | 按 2–8 人的目标规模自动均衡分组；可从全班或最新一次签到名单中抽选；组名、成员和生成来源即时可见。 |
+| 随堂测 | 教师现场出题，支持 2–4 个选项；实时显示作答进度、正确率和每个选项的分布；收卷后学生端公布正确答案与回顾；发布新题自动收卷旧题。 |
+| 学情分析 | 自动计算班级出勤率、答题参与率、正确率、综合投入度；提供出勤趋势、逐题表现、学生明细、积极榜和需关注名单；支持筛选、搜索与 CSV 导出。 |
+| 课堂与账号 | 网页创建课堂，生成 6 位课堂码，管理密码哈希存储；支持名单导入、教师登录、多个课堂的会话记忆和演示数据一键重置。 |
+
+综合投入度公式：**出勤率 × 40% + 答题参与率 × 30% + 正确率 × 30%**。
+
+## 本地运行
+
+要求 Python 3.10 及以上（已在 Python 3.14 验证）。
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+# 打开 http://127.0.0.1:5050
+```
+
+也可以使用 Flask CLI：
+
+```bash
+flask --app app run --port 5050
+```
+
+### 演示课堂
+
+- 地址：`http://127.0.0.1:5050/demo`
+- 课堂码：`DEMO26`
+- 教师管理密码：`2468`
+
+如果不想在正式部署中自动创建演示课堂，设置 `SEED_DEMO=0` 即可。
+
+### 环境变量
+
+| 变量 | 说明 | 默认 |
+| --- | --- | --- |
+| `SECRET_KEY` | Flask 会话签名密钥，生产环境必须设置为长随机字符串 | 本地开发值 |
+| `CLASSFLOW_DB` | SQLite 文件位置 | `instance/classflow.sqlite` |
+| `PORT` | `python app.py` 的监听端口 | `5050` |
+| `SEED_DEMO` | 是否在启动时补齐演示课堂 | `1` |
+| `FLASK_DEBUG` | `1` 时开启 Flask 调试模式（仅本地） | 未设置 |
+
+## 自动化测试
+
+```bash
+pip install pytest
+python -m pytest -q
+```
+
+当前测试覆盖：页面可用性、教师鉴权与多课堂隔离、学生加入与身份、签到完整生命周期、手动补签、点名均衡与范围、分组均衡与完整性、随堂测不泄露答案 / 收卷回顾、学情指标与 CSV 导出、参数校验、名单去重、演示数据重置。
+
+另外使用 Playwright 无头 Chromium 做过真实浏览器端到端验证：
+
+- 落地页 → 弹窗建课 → 教师工作台；
+- 独立学生浏览器加入 → 签到 → 随堂测作答 → 教师收卷 → 学生端回顾；
+- 手动补签、签到实时同步、随机点名、分组、学情筛选、CSV 下载；
+- 桌面 1440px 与手机 390px 布局，无横向溢出、无控制台错误。
+
+## 目录结构
+
+```text
+.
+├── app.py                    # Flask 入口、路由、业务逻辑、演示数据
+├── app2.py                   # 兼容旧启动方式的别名（不再返回假数据）
+├── schema.sql                # SQLite 表结构与索引
+├── templates/
+│   ├── index.html            # 产品落地页
+│   ├── teacher.html          # 教师工作台（单页多视图）
+│   ├── student.html          # 学生端
+│   ├── join.html             # 学生加入
+│   ├── login.html            # 教师登录
+│   └── 404.html
+├── static/
+│   ├── css/                  # base / landing / workspace / student / access
+│   └── js/                   # 各页面逻辑与 local-backend.js 静态演示引擎
+├── tests/test_app.py         # pytest 测试
+├── scripts/build_static_demo.py
+├── docs/                     # 自动生成的 GitHub Pages 站点
+├── requirements.txt
+├── Procfile
+├── render.yaml
+└── README.md
+```
+
+## 数据模型
+
+- `classrooms`：课堂名称、6 位课堂码、教师称呼、scrypt 管理密码哈希。
+- `students`：课堂成员、随机 token、加入时间；`(classroom_id, name)` 唯一。
+- `attendance_sessions` / `attendance_records`：签到场次、签到码、状态、每个学生的签到时间。
+- `group_sets` / `groups` / `group_members`：分组历史、组名、成员；教师端只展示最新一次分组。
+- `quizzes` / `answers`：题干、选项 JSON、正确答案、开放/收卷状态、学生作答。
+- `calls`：随机点名记录；均衡模式基于历史次数而不是“纯随机”。
+
+所有写入都使用参数化 SQL。删除课堂会级联清理其学生、签到、分组与题目。
+
+## HTTP API 摘要
+
+教师端使用 Flask session cookie，不属于教师会话或不属于该课堂的请求会返回 `401`。
+
+```text
+GET  /api/health
+POST /api/classrooms                      {name, teacher_name, pin, students?}
+POST /api/teacher/login                   {code, pin}
+POST /api/teacher/logout
+GET  /api/classrooms/<code>/teacher-state
+POST /api/classrooms/<code>/students      {students}
+POST /api/classrooms/<code>/join          {name}
+GET  /api/classrooms/<code>/student-state
+POST /api/classrooms/<code>/attendance/start                  {title?}
+POST /api/classrooms/<code>/attendance/<sid>/close
+POST /api/classrooms/<code>/attendance/<sid>/students/<uid>   {present}
+POST /api/classrooms/<code>/attendance/checkin                {session_id}
+POST /api/classrooms/<code>/groups                            {size, source}
+POST /api/classrooms/<code>/quizzes                           {question, options, correct_index}
+POST /api/classrooms/<code>/quizzes/<qid>/close
+POST /api/classrooms/<code>/quizzes/<qid>/answer              {choice_index}
+POST /api/classrooms/<code>/call                              {scope, fair}
+GET  /teacher/<code>/analytics.csv
+POST /api/demo/reset
+```
+
+`student-state` 在题目开放时**不会下发** `correct_index`；只有收卷后老师端和学生端都能看到正确答案与回顾。
+
+## 部署
+
+### GitHub Pages 在线演示（已配置）
+
+`docs/` 是自动生成的静态站点，启用了 `.nojekyll`。更新应用后重新生成：
+
+```bash
+python scripts/build_static_demo.py
+```
+
+Pages 站点复用 Flask 端的 HTML、CSS 和页面 JS，通过 `static/js/local-backend.js` 在浏览器中模拟 API；演示初始状态来自构建时的真实种子数据。部署后访问：
+
+<https://45pw62dw2d-rgb.github.io/Little-Tools/>
+
+限制：GitHub Pages 是纯静态托管，数据在访问者浏览器的 `localStorage`；不同浏览器 / 不同设备不共享数据。这是**作品在线演示**，不能替代真正的跨设备服务端。页面与 README 均对此做了明确说明。
+
+### Render 完整服务端（多设备）
+
+仓库里的 `render.yaml` 已配置好 Web 服务、启动命令、健康检查 `/api/health`、`SECRET_KEY` 自动生成和挂载到 `/var/data` 的 1 GB 持久化磁盘。操作步骤：
+
+1. 在 Render 控制台选择 **New → Blueprint**，关联仓库 `45pw62dw2d-rgb/Little-Tools`。
+2. Render 会读取 `render.yaml`，确认服务后创建。
+3. 构建完成打开分配的 HTTPS 地址即可；课堂数据保存在 `/var/data/classflow.sqlite`，重启不丢。
+
+> Render 的持久化磁盘需要支持磁盘的计划（当前为付费 Starter 起）。SQLite 写入请保持 **1 个 Gunicorn worker + 多线程**，不要随意增加 worker 数。
+
+不使用 Render 时，任意能运行 Python 且提供持久化磁盘的平台都可以：
+
+```bash
+pip install -r requirements.txt
+export SECRET_KEY='replace-with-a-long-random-secret'
+export CLASSFLOW_DB='/data/classflow.sqlite'
+gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60
+```
+
+没有持久化磁盘的临时容器（包括 Render Free、普通容器重建）会在重启后丢失课堂数据，不适合真实授课。
+
+## 设计说明与边界
+
+- 视觉方向：暖纸色 + 深松绿 + 荧光青柠，大字号中文标题与仪表盘拼贴；桌面和手机端分别排布。
+- 教师端为单页多视图，不依赖前端框架或外部 CDN；断网环境下页面逻辑仍可用（页面本地产物）。
+- 学生加入后通过服务端 session cookie 识别；同一浏览器清除 cookie 后需要重新输入姓名。
+- 学生用已存在姓名加入视为认领已有名单身份，适合课堂低风险场景；若需要严格防止冒名，应接入学校统一身份。
+- 演示密码仅用于体验，不应作为真实课堂的密码。
+- 未使用前端构建工具，因此 `python app.py` 启动即可，不需要 Node。
+
+## 从原版升级的内容
+
+原版只有 `/api/draw` 随机抽数字（`app2.py` 甚至固定返回 `[1, 2, 3]`），没有账号、名单、签到、数据或真实部署。本版：
+
+- 重写 Flask 后端与 SQLite 数据层，增加 18 个业务 API 与完整演示数据；
+- 用真正的课堂工作台替换单页抽数字 demo，新增 5 个相互联动的教学模块；
+- 增加学生端、教师登录、学生加入、404 与完整的移动端适配；
+- 增加 pytest 自动化测试、CSV 导出、Render 部署配置和稳定的 GitHub Pages 在线体验；
+- `app2.py` 保留为兼容入口，但不再返回假数据。
+
+**稳定在线体验：<https://45pw62dw2d-rgb.github.io/Little-Tools/>**

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#12271e">
+    <title>我的课堂 · 课间 ClassFlow</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23d9f977'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%2312271e'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="static/css/base.css">
+    <link rel="stylesheet" href="static/css/student.css">
+</head>
+<body class="student-body">
+<header class="student-header">
+    <div class="student-header-inner">
+        <a class="brand" href="index.html" aria-label="课间 ClassFlow 首页">
+            <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.45 7.35L21.8 12l-7.35 2.45L12 21.8l-2.45-7.35L2.2 12l7.35-2.45L12 2.2z" fill="currentColor"/></svg></span>
+            <span class="brand-name">课间</span>
+        </a>
+        <span class="student-class-pill" id="studentClassPill">
+            <i class="live-dot" aria-hidden="true"></i>
+            <span id="headerClassName">正在进入课堂…</span>
+            <b id="headerClassCode">------</b>
+        </span>
+        <div class="student-header-actions">
+            <button class="icon-button" id="studentRefreshBtn" type="button" title="刷新课堂信息" aria-label="刷新课堂信息">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+            </button>
+            <a class="student-switch-link" href="join.html">换课堂 <span aria-hidden="true">↗</span></a>
+        </div>
+    </div>
+</header>
+
+<main class="student-main">
+    <div class="student-loading" id="studentLoading">
+        <span class="spinner"></span>
+        <p>正在进入你的课堂…</p>
+    </div>
+
+    <div class="hidden" id="studentContent">
+        <section class="student-hero">
+            <div class="student-hero-copy">
+                <span class="student-hero-eyebrow"><i class="live-dot" id="syncDot"></i><span id="syncText">实时同步中</span></span>
+                <h1>你好，<span id="studentName">同学</span>。</h1>
+                <p id="studentSubline">准备参与今天的课堂互动。</p>
+            </div>
+            <div class="student-profile-card">
+                <div class="student-profile-stat">
+                    <span>我的出勤</span>
+                    <strong id="studentAttendanceRate">—</strong>
+                    <small id="studentAttendanceNote">还没有签到</small>
+                </div>
+                <div class="student-profile-divider"></div>
+                <div class="student-profile-stat">
+                    <span>被点到</span>
+                    <strong><span id="studentCallCount">0</span><small> 次</small></strong>
+                    <small>保持在线，随时准备回答</small>
+                </div>
+            </div>
+        </section>
+
+        <div class="student-event-banner hidden" id="studentBanner" role="status"></div>
+
+        <div class="student-grid">
+            <section class="student-card student-checkin-card" id="studentCheckinCard" aria-label="课堂签到"></section>
+            <section class="student-card student-quiz-card" id="studentQuizCard" aria-label="随堂测"></section>
+            <section class="student-card student-group-card" id="studentGroupCard" aria-label="我的小组"></section>
+            <section class="student-card student-call-card" id="studentCallCard" aria-label="随机点名"></section>
+        </div>
+
+        <footer class="student-footer">
+            <span><i class="live-dot"></i> 页面会自动刷新，不需要手动重新进入</span>
+            <span>课间 ClassFlow · 让课堂互动真正发生</span>
+        </footer>
+    </div>
+</main>
+
+<div class="toast-region" id="toastRegion" aria-live="polite"></div>
+<script>
+    window.CLASSFLOW_STUDENT_CODE = new URLSearchParams(location.search).get("code") || "";
+</script>
+    <script>window.CLASSFLOW_LOCAL_MODE = true;</script>
+    <script src="static/js/local-seed.js"></script>
+    <script src="static/js/local-backend.js"></script>
+    <script src="static/js/student.js"></script>
+</body>
+</html>
